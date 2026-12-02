@@ -173,11 +173,12 @@ pub fn parts(data: &ThreadData) -> Vec<Part> {
 /// between agents and a turn's end depend on more than the level (see
 /// [`shown`]).
 pub fn level_shows(level: Declutter, part: Part) -> bool {
-    match (part, level) {
-        (Part::Yours | Part::Request, _) | (_, Declutter::Everything) => true,
-        (Part::Reply, _) | (Part::Report, Declutter::Outcomes) => true,
-        _ => false,
-    }
+    matches!(
+        (part, level),
+        (Part::Yours | Part::Request | Part::Reply, _)
+            | (_, Declutter::Everything)
+            | (Part::Report, Declutter::Outcomes)
+    )
 }
 
 /// Per item of `data.items`, whether a decluttered thread draws it.
