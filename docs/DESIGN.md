@@ -1191,3 +1191,104 @@ We make no end-to-end latency claim without a provider benchmark.
 
 See [the crate guide](../crates/core/README.md) for the API and limits and
 [the contract](CONTRACTS.md#axel-core) for ownership guarantees.
+## Local swarm admission and replay
+
+`axel-swarm` implements the first foundation of
+[RFD 0010](rfd/0010-bounded-swarms.md). The library supplies deterministic command
+application and a local SQLite journal. The CLI adds a local research controller
+and a dedicated live panel. Existing teams and messages retain their behavior.
+
+A run identifies a root thread, controller environment and finite resource
+policy. Tasks declare existing dependencies. Admission allocates a unique
+attempt generation and reserves active capacity and estimated spend atomically.
+Waiting parents retain their spend reservation while yielding active capacity.
+
+Every write takes an immediate SQLite transaction, replays the bounded journal,
+validates the command and commits its receipt. Request keys are idempotent.
+The host can launch only after a fresh `BeginLaunch` receipt. A repeated receipt
+requires reconciliation and never authorizes another process start.
+
+Lease expiry rejects stale results while retaining capacity and spend.
+Host observations resolve launching or unknown attempts to a known session or a
+confirmed exit. Only exit releases reservations. Evidence submission, confirmed
+exit and explicit trusted-host acceptance are separate steps. Cancellation
+remains pending until every launched attempt has a confirmed exit.
+
+The library trusts its host to verify authority, process identity and evidence.
+The run snapshot returned to a caller is a read model, not a writable authority.
+Its journal is local control state; it is not replicated claim authority.
+See [ADR 0013](adr/0013-local-swarm-controller.md) and the
+[API contract](CONTRACTS.md#axel-swarm-local-run-foundation).
+
+Replay is deliberately bounded for the small-run pilot. At the implementation
+ceilings, 4353 entries of at most 16 KiB plus framing occupy about 69 MiB on disk
+before SQLite overhead; decoding also holds strings and task state in memory.
+Each command performs linear replay and one commit. For a six-start pilot,
+commit latency is expected to dominate CPU. No network or model work occurs.
+Measure before adding snapshots or batching, which complicate recovery.
+
+### Launch a research swarm
+
+Run `axel swarm start "Investigate this module" --agents scout,critic --budget-usd 5`.
+Use names from `axel agent ls`. Each profile needs a local ACP adapter. The first
+agent also writes the final synthesis. Two through four agents are supported;
+`--workers 2` and `--minutes 30` bound concurrency and elapsed time. Each worker
+gets one turn in Plan mode. This is research mode, not verified code promotion.
+
+Start creates an ordinary thread and a detached local controller. In Rex it
+opens a floating swarm panel automatically. Elsewhere it watches in the current
+terminal. The panel shows queued, working, report-ready, failed and unknown
+attempts, plus progress and accounted spend. `q` detaches, `c` cancels and `t`
+opens the thread in Rex. `axel swarm watch RUN` reopens the panel. The final
+synthesis and full worker transcripts live in the thread. The synthesis receives
+bounded report excerpts with session and turn references, not entire transcripts.
+
+The controller holds an OS file lock, commits launch intent, prepares a managed
+session and owns the host child directly. The host exits after one turn and
+reaps its adapter before successful exit. It also has an independent timeout,
+so loss of the controller does not remove the worker deadline. A restarted
+controller treats previously launched workers as unknown until their host's
+atomic completion receipt proves adapter cleanup. It can then recover their
+reports without starting them again. Unlaunched reservations may still start;
+ambiguous launches never do. Cancellation retains unknown reservations.
+
+Each turn reserves an equal share of the owner-supplied estimate. Reported cost
+estimates replace reservations after confirmed exit; missing cost retains the
+whole reservation as an estimate. The panel labels this explicitly. Provider
+native children and escaped processes are outside this pilot's control. Plan
+mode and disabled Axel MCP servers narrow permissions but are not an OS sandbox.
+The controller accepts a successful nonempty research report as synthesis input,
+not as proof of correctness or permission to merge code.
+
+No recursive delegation or arbitrary DAG authoring is exposed by this mode yet.
+The admission library retains those primitives for the later workflows in
+RFD 0010. No model call is made by the test suite.
+
+
+For this five-turn pilot, model round trips dominate expected latency. The
+controller polls at 250 ms, the view at one second. Each journal operation
+replays at most 128 ordinary commands for this mode, each bounded by 16 KiB;
+five reports retain at most 20 KiB of evidence. Existing host transcript storage
+has its own limits and is not included in that estimate. We make no throughput
+claim without a provider benchmark. Signed-event appends take the SQLite writer
+lock before reading, avoiding stale WAL snapshot upgrades between parallel hosts.
+See [ADR 0015](adr/0015-research-swarm-mode.md).
+
+The thread composer also launches research runs with
+`/swarm astra,sol $5 your research brief`. The allowance is required.
+The command uses the thread's workspace and opens the live swarm panel in Rex.
+It is handled locally before agent dispatch. Invalid commands keep their draft
+and show an error. The empty composer advertises the command syntax.
+
+An agent can also run `axel swarm start` when the owner asks in plain language.
+We admit the request under that agent's existing summon policy and persist its
+identity in the plan. Each worker remains a child of the requesting session,
+including after a controller restart. A swarm worker cannot start another swarm.
+This replaces the blanket owner-only start restriction; cancel and resume still
+require the owner.
+
+Codex user-input requests pass through the same pending-question path as Claude
+questions. The host marks the session blocked, emits OSC 7501 with
+`kind=question`, and the composer opens the Rex prompt or its pane fallback.
+Selecting an answer sends its label back under Codex's original question ID.
+Choosing to answer in chat leaves an empty answer list, never an invented choice.
