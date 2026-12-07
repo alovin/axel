@@ -341,6 +341,9 @@ pub enum WebCommand {
         #[arg(long, default_value = "messages", value_name = "messages|composer|activity|controls", value_parser = crate::cmd::display::parse_pane)]
         view: crate::cmd::display::Pane,
     },
+    /// This pane shows the launcher's header: the axolotl and "Why not today?".
+    #[command(hide = true)]
+    Header,
     /// This pane shows the usage dashboard (what `axel usage` opens in Rex).
     Usage {
         /// Serve it and open it in your browser instead, until interrupted.

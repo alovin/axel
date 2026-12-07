@@ -104,6 +104,8 @@ impl Action {
 pub enum Site {
     Thread(super::Pane),
     Usage,
+    /// The launcher's header: a still page, no data.
+    Header,
 }
 
 impl Site {
@@ -115,6 +117,7 @@ impl Site {
                 page
             }
             Site::Usage => super::assets::USAGE_PAGE.to_string(),
+            Site::Header => super::assets::HEADER_PAGE.to_string(),
         }
     }
 
@@ -122,6 +125,7 @@ impl Site {
         match self {
             Site::Thread(_) => super::assets::CSS,
             Site::Usage => super::assets::USAGE_CSS,
+            Site::Header => super::assets::HEADER_CSS,
         }
     }
 
@@ -129,6 +133,7 @@ impl Site {
         match self {
             Site::Thread(_) => super::assets::JS,
             Site::Usage => super::assets::USAGE_JS,
+            Site::Header => "",
         }
     }
 
@@ -137,6 +142,7 @@ impl Site {
         match self {
             Site::Thread(_) => "/api/thread",
             Site::Usage => "/api/usage",
+            Site::Header => "/api/header",
         }
     }
 }
@@ -596,6 +602,21 @@ mod tests {
         assert!(icon.contains("Content-Type: image/png"));
         assert_eq!(get(server.port, "/axolotl.png", None).0, 403, "behind the cookie like the rest");
         assert_eq!(get(server.port, "/api/usage", None).0, 403);
+    }
+
+    #[test]
+    fn the_header_site_is_a_still_page_with_the_axolotl_behind_the_cookie() {
+        let server = start(fake(), Site::Header, "--bg:#101010;").unwrap();
+        let secret = cookie_of(&server);
+        let (status, page) = get(server.port, "/", Some(&secret));
+        assert_eq!(status, 200);
+        assert!(page.contains("Why not today?") && page.contains("/axolotl.png"));
+        assert!(!page.contains("<script"), "nothing runs on it");
+        let (_, css) = get(server.port, "/app.css", Some(&secret));
+        assert!(css.contains(".mark") && css.trim_end().ends_with(":root { --bg:#101010; }"), "its own styles, then the pane's colours");
+        assert_eq!(get(server.port, "/axolotl.png", Some(&secret)).0, 200);
+        assert_eq!(get(server.port, "/api/thread", Some(&secret)).0, 404);
+        assert_eq!(get(server.port, "/", None).0, 403);
     }
 
     #[test]

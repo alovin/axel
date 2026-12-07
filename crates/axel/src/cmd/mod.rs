@@ -167,6 +167,7 @@ pub fn dispatch(cli: Cli) -> Result<()> {
         Some(Command::Web { command }) => match command {
             crate::cli::WebCommand::Pane { thread, view } => web::pane(&thread, view),
             crate::cli::WebCommand::Serve { thread, view } => web::serve(&thread, view),
+            crate::cli::WebCommand::Header => web::header_pane(),
             crate::cli::WebCommand::Usage { browser: false } => web::usage_pane(),
             crate::cli::WebCommand::Usage { browser: true } => web::usage_browser(),
         },

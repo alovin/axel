@@ -223,6 +223,61 @@ pub fn usage_pane() -> Result<()> {
     }
 }
 
+/// `axel web header`: the launcher's header in this pane, the axolotl and
+/// "Why not today?" centered; where Ladybird can't draw, the words alone.
+pub fn header_pane() -> Result<()> {
+    let Some(browser) = ladybird() else {
+        return header_text();
+    };
+    super::ui::on_hangup(terminal::end_running);
+    let running = server::start(Arc::new(StillBackend), server::Site::Header, "")?;
+    let started = Instant::now();
+    let fit = |size: &terminal::PaneSize, ratio: f64, colors: &terminal::Colors| {
+        running.set_theme(&theme::css(colors, theme::font_px(size, ratio)));
+        running.url()
+    };
+    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit);
+    let early = started.elapsed() < Duration::from_secs(FALLBACK_WINDOW_SECS) && running.served() == 0;
+    match outcome {
+        Ok(status) if early && !status.success() => header_text(),
+        Err(_) if early => header_text(),
+        other => other.map(|_| ()),
+    }
+}
+
+/// The header as text, centered in the pane, until the pane closes.
+fn header_text() -> Result<()> {
+    let (columns, rows) = crossterm::terminal::size().unwrap_or((80, 6));
+    let title = t!("Why not today?");
+    let pad = usize::from(columns).saturating_sub(title.chars().count()) / 2;
+    let above = usize::from(rows.saturating_sub(1) / 2);
+    print!("\x1b[?25l{}\x1b[1m{}{}\x1b[0m", "\n".repeat(above), " ".repeat(pad), title);
+    // Nothing to flush to is no one to show the words to.
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    // Until the pane closes: the words are all this pane shows.
+    loop {
+        std::thread::park();
+    }
+}
+
+/// A page with nothing to load: the launcher's header.
+struct StillBackend;
+
+impl server::Backend for StillBackend {
+    fn load(&self) -> Result<Value> {
+        Ok(json!({}))
+    }
+
+    fn marker(&self) -> Option<(i64, i64)> {
+        // Never changes: the poller never reloads it.
+        Some((0, 0))
+    }
+
+    fn act(&self, _action: Action, _body: &Value) -> Result<Value> {
+        bail!("{}", t!("the header only shows"))
+    }
+}
+
 /// `axel web usage --browser`: serve the dashboard, open it in the default
 /// browser, and print its address, until interrupted.
 pub fn usage_browser() -> Result<()> {

@@ -10,6 +10,10 @@ pub const USAGE_PAGE: &str = include_str!("assets/usage.html");
 pub const USAGE_CSS: &str = include_str!("assets/usage.css");
 pub const USAGE_JS: &str = include_str!("assets/usage.js");
 
+/// The launcher's header: the axolotl and "Why not today?".  No script.
+pub const HEADER_PAGE: &str = include_str!("assets/header.html");
+pub const HEADER_CSS: &str = include_str!("assets/header.css");
+
 /// Axel's axolotl, 160 px square, for the dashboard's header and favicon.
 pub const AXOLOTL_PNG: &[u8] = include_bytes!("assets/axolotl.png");
 

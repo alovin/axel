@@ -2289,3 +2289,7 @@
 
 "this agent's session never started, so it was ended; send again to start a new one":
   zh-Hans: "这个智能体的会话从未启动，已将其结束；再次发送即可启动新的会话"
+"Why not today?":
+  zh-Hans: "为什么不是今天？"
+"the header only shows":
+  zh-Hans: "页头只用于展示"

@@ -18,7 +18,13 @@ use crate::cli::ScreenArg;
 /// The launcher is a short strip; the dashboard and inbox need room.
 /// The prompt with the recent threads under it, in the upper part of the
 /// window, not flush with the top.
-const PROMPT_BOUNDS: [f64; 4] = [0.20, 0.10, 0.60, 0.62];
+const PROMPT_BOUNDS: [f64; 4] = [0.20, 0.06, 0.60, 0.72];
+/// The header's share of the launcher: the axolotl and its question, about
+/// eight rows of a launcher on a laptop screen.
+const HEADER_RATIO: f64 = 0.2;
+/// The header pane's label: one `axel_layers` knows, so `axel` again closes
+/// the launcher with its header on top.
+const HEADER_LABEL: &str = "axel";
 /// Share of that layer the prompt keeps; the recent threads get the rest.
 const PROMPT_RATIO: f64 = 0.15;
 /// The prompt's share while it shows the full launch form.
@@ -107,17 +113,21 @@ pub fn open_launcher() -> Result<()> {
     // The pane `axel` was typed in: a thread docked from the launcher takes its place.
     env.push((ORIGIN_BLOCK_ENV.into(), rex.env().block.clone()));
 
-    // 1. `prompt`: what are we building. Focused, in front.
-    let prompt_cmd = vec![exe.clone(), "ui".into(), "--screen".into(), "launch".into()];
+    // 1. The header: the axolotl and "Why not today?", on top.
+    let header_cmd = vec![exe.clone(), "web".into(), "header".into()];
     let layer = rex
-        .new_floating_terminal_with_focus(PROMPT_LABEL, PROMPT_BOUNDS, &prompt_cmd, cwd.as_deref(), &env, true)
+        .new_floating_terminal_with_focus(HEADER_LABEL, PROMPT_BOUNDS, &header_cmd, cwd.as_deref(), &env, false)
         .context(t!("opening the prompt pane in Rex"))?;
-    // 2. `threads`: recent threads, split in under the prompt, unfocused.
-    if let Some(prompt) = layer.block_ids.first() {
-        let threads_cmd = vec![exe, "ui".into(), "--screen".into(), "threads".into()];
-        if let Err(e) = rex.split_below(prompt, THREADS_LABEL, &threads_cmd, PROMPT_RATIO, cwd.as_deref(), &env, false) {
-            eprintln!("axel: {}", t!("could not open the threads pane: {error}", error = e));
-        }
+    let header = layer.block_ids.first().context(t!("opening the prompt pane in Rex"))?;
+    // 2. `prompt`: what are we building. Focused, under the header.
+    let prompt_cmd = vec![exe.clone(), "ui".into(), "--screen".into(), "launch".into()];
+    let prompt = rex
+        .split_below(header, PROMPT_LABEL, &prompt_cmd, HEADER_RATIO, cwd.as_deref(), &env, true)
+        .context(t!("opening the prompt pane in Rex"))?;
+    // 3. `threads`: recent threads, split in under the prompt, unfocused.
+    let threads_cmd = vec![exe, "ui".into(), "--screen".into(), "threads".into()];
+    if let Err(e) = rex.split_below(&prompt, THREADS_LABEL, &threads_cmd, PROMPT_RATIO, cwd.as_deref(), &env, false) {
+        eprintln!("axel: {}", t!("could not open the threads pane: {error}", error = e));
     }
     Ok(())
 }
