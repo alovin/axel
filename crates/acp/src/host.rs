@@ -80,6 +80,29 @@ pub struct HostConfig {
     /// The agent's reasoning effort, applied once the session exists (or, for
     /// Axel's own adapters, as it is created). `None` sends nothing.
     pub effort: Option<axel_store::Effort>,
+    /// Told the number of each turn as it starts: the inspector proxy stamps
+    /// the model requests that follow with it.  `None` tells nobody.
+    pub on_turn: Option<TurnHook>,
+    /// Problems from before the host ran (the inspector proxy would not
+    /// start) for the thread: each becomes an item there once the host is up.
+    pub notices: Vec<String>,
+    /// Arguments added after the adapter's command line (Antigravity on a
+    /// provider: `--gemini-dir`, its settings naming the provider).
+    pub adapter_args: Vec<String>,
+    /// Whether to read the harness's own plan limits (`agy --print /usage`):
+    /// not when a provider other than its own serves it, whose quota they
+    /// are not.
+    pub reads_plan_limits: bool,
+}
+
+/// A callback for each turn's number as it starts.
+#[derive(Clone)]
+pub struct TurnHook(pub Arc<dyn Fn(u32) + Send + Sync>);
+
+impl std::fmt::Debug for TurnHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TurnHook")
+    }
 }
 
 /// A stdio MCP server for `session/new` / `session/load`.
@@ -314,7 +337,8 @@ pub async fn run_host(
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
 
     // Adapter.
-    let cmd = adapter_command(&cfg.harness);
+    let mut cmd = adapter_command(&cfg.harness);
+    cmd.extend(cfg.adapter_args.iter().cloned());
     let (stderr_tx, stderr_rx) = mpsc::unbounded_channel::<String>();
     let (mut child, transport_) = transport::spawn(&cmd, &cfg.cwd, &cfg.env, log.clone(), stderr_tx)?;
     forward_stderr(stderr_rx, tx.clone());
@@ -329,6 +353,9 @@ pub async fn run_host(
     let socket_path = cfg.socket_path.clone();
     let mut host = Host::new(cfg, store, signer, out, cmd, tx.clone());
     host.line(CYAN, "●", &t!("adapter: {command}", command = host.adapter.join(" ")));
+    for notice in std::mem::take(&mut host.cfg.notices) {
+        host.warn(&notice);
+    }
     let reason = if let Some(timeout) = host.cfg.session_timeout {
         match tokio::time::timeout(timeout, serve_agent(&mut host, transport_, rx, &tx)).await {
             Ok(reason) => reason,
@@ -1688,6 +1715,9 @@ impl<W: Write> Host<W> {
     /// old: read on a task of its own, which reports back with
     /// [`Event::AgyUsage`], so the session never waits for it.
     fn refresh_agy_limits(&mut self) {
+        if !self.cfg.reads_plan_limits {
+            return;
+        }
         let Some((args, prefix)) = self.cfg.harness.plan_limits_command() else {
             return;
         };
@@ -1852,6 +1882,10 @@ impl<W: Write> Host<W> {
         // Text Claude was streaming on its own between turns ends here.
         self.finalize_text();
         self.turn += 1;
+        if let Some(hook) = &self.cfg.on_turn {
+            // Turns count from 1 and never near u32::MAX in one session.
+            (hook.0)(u32::try_from(self.turn).expect("a turn number fits a u32"));
+        }
         self.turn_started = Instant::now();
         self.turn_user_text = text.clone();
         self.turn_from = from.clone();

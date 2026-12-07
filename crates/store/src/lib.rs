@@ -25,6 +25,7 @@ mod items;
 mod local;
 mod native_usage;
 mod log;
+mod model_requests;
 mod declutter;
 mod devices;
 mod owner;
@@ -32,6 +33,8 @@ mod policy;
 mod team;
 mod reads;
 mod schedule;
+mod inspected;
+mod providers;
 mod remote;
 pub mod pricing;
 pub mod schema;
@@ -75,6 +78,12 @@ pub use types::{
     StatusReport, StatusState, Thread, ThreadFilter, ThreadProject, ThreadState, ThreadSummary,
     ThreadWorkspace, Turn, TurnChanges, TurnMark, FileChange, ChangeStatus, TurnSummary, Usage, UsageDelta, UsageSample, UsageTotals, UsageWindows, NativeUsage, SessionContext, LimitWindow, PlanLimit, WorkspaceKind,
 };
+pub use model_requests::{
+    CONTEXT_PARTS_MAX, ContextBreakdown, ContextKind, ContextPart, MODEL_REQUESTS_LIMIT_MAX, ModelProvider, ModelRequest,
+    ModelRequestFilter, RequestOutcome,
+};
+pub use inspected::INSPECTED_THREADS_MAX;
+pub use providers::Provider;
 pub use wire::kind;
 pub use schedule::{
     FinishReason, INTERVAL_SECS_MAX, INTERVAL_SECS_MIN, NEW_THREAD_PROJECTS_MAX, NewThreadSpec, PROMPT_BYTES_MAX,
