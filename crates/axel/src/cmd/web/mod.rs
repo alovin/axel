@@ -127,7 +127,8 @@ pub fn pane(thread_id: &str, view: Pane) -> Result<()> {
         running.set_theme(&theme::css(colors, theme::font_px(size, ratio)));
         running.url()
     };
-    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit);
+    let painted = || running.painted();
+    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit, &painted);
     // Only a Ladybird that gave up at once, before loading the page, means
     // it can't draw here; a pane that went later just went.
     let early = started.elapsed() < Duration::from_secs(FALLBACK_WINDOW_SECS) && running.served() == 0;
@@ -207,7 +208,8 @@ pub fn usage_pane() -> Result<()> {
         running.set_theme(&theme::css(colors, theme::font_px(size, ratio)));
         running.url()
     };
-    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit);
+    let painted = || running.painted();
+    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit, &painted);
     let early = started.elapsed() < Duration::from_secs(FALLBACK_WINDOW_SECS) && running.served() == 0;
     match outcome {
         Ok(status) if early && !status.success() => {
@@ -236,7 +238,8 @@ pub fn header_pane() -> Result<()> {
         running.set_theme(&theme::css(colors, theme::font_px(size, ratio)));
         running.url()
     };
-    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit);
+    let painted = || running.painted();
+    let outcome = terminal::run(&browser, &["--headless=terminal", "--temporary-profile"], device_pixel_ratio, fit, &painted);
     let early = started.elapsed() < Duration::from_secs(FALLBACK_WINDOW_SECS) && running.served() == 0;
     match outcome {
         Ok(status) if early && !status.success() => header_text(),

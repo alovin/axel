@@ -31,6 +31,9 @@ const CONNECTIONS_MAX: usize = 32;
 const STREAMS_MAX: usize = 8;
 /// How long a slow client gets to send its request.
 const READ_TIMEOUT_SECS: u64 = 10;
+/// How long after the stylesheet is served the page counts as painted: a
+/// layout and a frame, with room for the image beside it.
+pub const PAINT_SETTLE_MS: u64 = 200;
 /// How often the thread is looked at for changes.  Fast enough that a
 /// streaming reply reads as live, cheap enough to do all day (`RFD 0007`).
 const POLL_MS: u64 = 300;
@@ -56,6 +59,10 @@ struct Shared {
     streams: AtomicUsize,
     /// Requests served, for tests and the log.
     served: AtomicU64,
+    /// When the stylesheet was first served (since `opened`), plus one; 0
+    /// until then.  What [`Running::painted`] reads.
+    styled_at_ms: AtomicU64,
+    opened: std::time::Instant,
 }
 
 /// What the routes act on, given to the server by its owner.
@@ -162,6 +169,14 @@ impl Running {
         Ok(format!("http://127.0.0.1:{}/?k={}", self.port, self.guard.mint()?))
     }
 
+    /// Whether the page has had its stylesheet for [`PAINT_SETTLE_MS`]: long
+    /// enough to have painted in its colours, so its frames can be shown.
+    pub fn painted(&self) -> bool {
+        let styled = self.shared.styled_at_ms.load(Ordering::Acquire);
+        let now = u64::try_from(self.shared.opened.elapsed().as_millis()).unwrap_or(u64::MAX);
+        styled > 0 && now.saturating_sub(styled - 1) >= PAINT_SETTLE_MS
+    }
+
     /// Requests served so far.
     pub fn served(&self) -> u64 {
         self.shared.served.load(Ordering::Relaxed)
@@ -203,6 +218,8 @@ pub fn start(backend: Arc<dyn Backend>, site: Site, theme: &str) -> Result<Runni
         connections: AtomicUsize::new(0),
         streams: AtomicUsize::new(0),
         served: AtomicU64::new(0),
+        styled_at_ms: AtomicU64::new(0),
+        opened: std::time::Instant::now(),
     });
     let poller = (shared.clone(), backend.clone());
     std::thread::spawn(move || poll(&poller.0, poller.1.as_ref()));
@@ -393,6 +410,9 @@ fn route(stream: &mut TcpStream, request: &Request, port: u16, shared: &Shared, 
     match (request.method, request.path.as_str()) {
         (Method::Get, "/") => respond(stream, 200, "text/html; charset=utf-8", page.page.as_bytes()),
         (Method::Get, "/app.css") => {
+            let since = u64::try_from(shared.opened.elapsed().as_millis()).unwrap_or(u64::MAX - 1);
+            // The first serving counts; one that loses the race changes nothing.
+            let _ = shared.styled_at_ms.compare_exchange(0, since + 1, Ordering::AcqRel, Ordering::Acquire);
             let css = page.css.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
             respond(stream, 200, "text/css; charset=utf-8", css.as_bytes())
         }
@@ -602,6 +622,18 @@ mod tests {
         assert!(icon.contains("Content-Type: image/png"));
         assert_eq!(get(server.port, "/axolotl.png", None).0, 403, "behind the cookie like the rest");
         assert_eq!(get(server.port, "/api/usage", None).0, 403);
+    }
+
+    #[test]
+    fn a_page_counts_as_painted_a_moment_after_its_stylesheet() {
+        let server = start(fake(), Site::Header, "").unwrap();
+        let secret = cookie_of(&server);
+        get(server.port, "/", Some(&secret));
+        assert!(!server.painted(), "no stylesheet yet: its frames would be white");
+        get(server.port, "/app.css", Some(&secret));
+        assert!(!server.painted(), "styled, not yet painted");
+        std::thread::sleep(std::time::Duration::from_millis(PAINT_SETTLE_MS + 50));
+        assert!(server.painted());
     }
 
     #[test]
