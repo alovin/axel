@@ -188,6 +188,15 @@ fn prompt(
         respond(id, json!({ "stopReason": "end_turn" }));
         return;
     }
+    // A provider refusing the turn, as Codex relays a workspace's spend cap.
+    if text == "spend-cap" {
+        send(json!({ "jsonrpc": "2.0", "id": id, "error": {
+            "code": -32603,
+            "message": "Internal error: You hit your spend cap set by the owner of your workspace.",
+            "data": { "details": "You hit your spend cap set by the owner of your workspace." },
+        } }));
+        return;
+    }
     if text == "spend-mixed" {
         let usage = json!({ "usage": { "inputTokens": 10, "outputTokens": 50 }, "_meta": { "axel": { "costUsd": 0.5 } } });
         send(json!({ "jsonrpc": "2.0", "method": "_axel/usage", "params": usage }));

@@ -939,6 +939,24 @@ fn each_turn_starts_with_what_the_agent_missed_and_notes_wait_for_it() {
 }
 
 #[test]
+fn a_failed_turn_tells_rex_and_the_status_why() {
+    use base64::Engine;
+    let f = fixture(RuntimeMode::Autopilot, fake_harness(), Some("spend-cap"));
+    let host = spawn_host(&f);
+    wait_until("the failed turn", Duration::from_secs(20), || f.store.turns(&f.thread_id).unwrap().len() == 1);
+    wait_until("error status", Duration::from_secs(10), || {
+        f.store.status(&f.session_id).unwrap().is_some_and(|st| st.state == axel_store::StatusState::Error)
+    });
+    let st = f.store.status(&f.session_id).unwrap().unwrap();
+    assert_eq!(st.title.as_deref(), Some("turn 1 error"));
+    assert_eq!(st.msg.as_deref(), Some("You hit your spend cap set by the owner of your workspace."), "the provider's reason, not just \"error\"");
+    send_ok(&f.cfg.socket_path, Command::Stop);
+    host.join().unwrap().unwrap();
+    let reason = base64::prelude::BASE64_STANDARD.encode("You hit your spend cap set by the owner of your workspace.");
+    assert!(f.pane.text().contains("state=error:app=axel:title=") && f.pane.text().contains(&format!(":msg={reason}")), "Rex hears the reason too");
+}
+
+#[test]
 fn the_host_reports_program_status_to_its_pane_as_osc_7501() {
     use base64::Engine;
     let f = fixture(RuntimeMode::Autopilot, fake_harness(), None);

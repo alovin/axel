@@ -612,6 +612,23 @@ fn error_reply(message: impl Into<String>) -> Reply {
     Reply::Error { message: message.into() }
 }
 
+/// The most of a failure's reason the owner is shown: one line of a status.
+const FAILURE_REASON_CHARS_MAX: usize = 160;
+
+/// Why a prompt failed, as one short line: the agent's own details when it
+/// gave them (a provider's "You hit your spend cap…"), else its message
+/// without the protocol's "Internal error: " prefix.
+fn failure_reason(error: &acp::Error) -> String {
+    let details = error.data.as_ref().and_then(|d| d.get("details")).and_then(Value::as_str);
+    let text = details.unwrap_or_else(|| error.message.strip_prefix("Internal error: ").unwrap_or(&error.message));
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    let mut reason: String = line.chars().take(FAILURE_REASON_CHARS_MAX).collect();
+    if line.chars().count() > FAILURE_REASON_CHARS_MAX {
+        reason.push('…');
+    }
+    reason
+}
+
 /// ` · 3 files +10 −2` for a turn's line in the pane, when it changed files.
 fn changes_note(changes: Option<&TurnChanges>) -> String {
     let Some(c) = changes.filter(|c| !c.files.is_empty()) else { return String::new() };
@@ -2022,7 +2039,10 @@ impl<W: Write> Host<W> {
             self.store_failed(&e);
         }
         let head: String = self.turn_assistant_text.lines().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(120).collect();
-        self.announce_turn_end(outcome, &stop_reason, &head);
+        // A failed turn says why where the owner looks (Rex's status, the
+        // notification): a spend cap or a refusal, not just "error".
+        let reason = res.as_ref().err().map(failure_reason).unwrap_or_default();
+        self.announce_turn_end(outcome, &stop_reason, if outcome == TurnOutcome::Failed { &reason } else { &head });
         // Another agent's message started this turn: its answer goes back.
         if outcome == TurnOutcome::Finished {
             self.return_answer();
@@ -2030,6 +2050,7 @@ impl<W: Write> Host<W> {
         // A finished turn is a result to look at (done); a cancelled one is at
         // rest (idle); a failed one stopped (error).
         let (osc_state, osc_msg) = match outcome {
+            TurnOutcome::Failed if !reason.is_empty() => (axel_rex::osc::State::Error, reason.clone()),
             TurnOutcome::Failed => (axel_rex::osc::State::Error, t!("the turn failed").to_string()),
             TurnOutcome::Cancelled => (axel_rex::osc::State::Idle, String::new()),
             TurnOutcome::Finished | TurnOutcome::StoppedShort => (axel_rex::osc::State::Done, head),
@@ -2103,10 +2124,12 @@ impl<W: Write> Host<W> {
     }
 
     /// Tell the owner the turn ended: a desktop notification, and the
-    /// session's status.  `head` is the first line of the agent's answer.
+    /// session's status.  `head` is the first line of the agent's answer,
+    /// or for a failed turn the reason it failed.
     fn announce_turn_end(&mut self, outcome: TurnOutcome, stop_reason: &str, head: &str) {
         let who = std::env::var("AXEL_AGENT_NAME").unwrap_or_else(|_| "agent".into());
         self.notify(&match outcome {
+            TurnOutcome::Failed if !head.is_empty() => t!("{who} hit an error: {reason}", who = who, reason = head),
             TurnOutcome::Failed => t!("{who} hit an error", who = who),
             TurnOutcome::Cancelled => t!("{who} stopped", who = who),
             TurnOutcome::Finished | TurnOutcome::StoppedShort if head.is_empty() => t!("{who} finished", who = who),
@@ -2125,7 +2148,7 @@ impl<W: Write> Host<W> {
             &StatusReport {
                 state: turn_state,
                 title: Some(format!("turn {} {}", self.turn, stop_reason)),
-                msg: (turn_state == StatusState::Done && !head.is_empty()).then(|| head.to_string()),
+                msg: (matches!(turn_state, StatusState::Done | StatusState::Error) && !head.is_empty()).then(|| head.to_string()),
                 ..Default::default()
             },
         ) {
@@ -3038,6 +3061,19 @@ fn setup_failure_message(harness: &Harness, err: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_failure_reason_is_the_agents_details_on_one_short_line() {
+        let with_details = acp::Error::internal_error().data(serde_json::json!({ "details": "You hit your spend cap set by the owner of your workspace." }));
+        assert_eq!(super::failure_reason(&with_details), "You hit your spend cap set by the owner of your workspace.");
+        let mut plain = acp::Error::internal_error();
+        plain.message = "Internal error: model overloaded\nretry later".into();
+        assert_eq!(super::failure_reason(&plain), "model overloaded");
+        plain.message = "x".repeat(400);
+        let long = super::failure_reason(&plain);
+        assert_eq!(long.chars().count(), super::FAILURE_REASON_CHARS_MAX + 1, "cut, with an ellipsis");
+        assert!(long.ends_with('…'));
+    }
+
     use super::*;
 
     #[test]

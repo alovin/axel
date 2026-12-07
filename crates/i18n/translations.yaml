@@ -1838,6 +1838,8 @@
 # Desktop notifications and the pane's program status.
 "{who} hit an error":
   zh-Hans: "{who} 遇到错误"
+"{who} hit an error: {reason}":
+  zh-Hans: "{who} 出错：{reason}"
 "{who} stopped":
   zh-Hans: "{who} 已停止"
 "{who} finished":
