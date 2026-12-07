@@ -658,7 +658,7 @@ impl Store { pub fn change_marker(&self) -> Result<(i64, i64), Error>; }   // (l
 // POST /api/attach {paths: String} -> {attachments: [{path, name}]} resolves terminal drops;
 // POST /api/attach {name: String, data: String} stores one base64 image, same response.
 // Up to 8 attachments, 10 MiB each; upload body at most 14 MiB. Images: PNG, JPEG, GIF, WebP.
-// Usage dashboard: `axel usage --web` (a floating Rex pane "usage dashboard" running `axel web usage`; again to close; outside Rex, `axel web usage --browser`).
+// Usage dashboard: `axel usage` (a floating Rex pane "usage dashboard" running `axel web usage`; again to close; outside Rex, `axel web usage --browser`).
 // `axel web usage` draws it with Ladybird in this pane (else the terminal usage screen); `--browser` serves it, opens the default browser, prints the address.
 // server::Site { Thread(Pane), Usage } picks the page, stylesheet, script and data route (/api/thread or /api/usage); every site also serves /axolotl.png.
 // axel-store: pub struct UsageHour { hour: i64 /* Unix seconds, multiple of 3600 */, agent_pubkey, model: Option<String>, thread_id, totals: UsageTotals }

@@ -427,7 +427,7 @@ function Usage() {
       }
     >
       Agents, models, threads and hours ranked, with what to change to spend less.{" "}
-      <code>axel usage --web</code>
+      <code>axel usage</code>
     </Tile>
   );
 }

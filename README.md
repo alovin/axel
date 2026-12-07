@@ -88,7 +88,7 @@ axel provider use antigravity nous        # also claude, codex; `native` switche
 
 ### 📊 See where your tokens go
 
-`axel usage --web` opens a dashboard of your own usage: today, 7 days, 30 days or all time,
+`axel usage` opens a dashboard of your own usage: today, 7 days, 30 days or all time,
 in tokens or estimated cost. It ranks agents, models, threads and days, shows the hours and
 weekdays you work, and says in plain sentences what drives the spend (cache use, context
 against output, cost per turn by model) and what to change. It opens in a Rex pane (on the

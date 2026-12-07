@@ -143,15 +143,19 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<ProviderCommand>,
     },
-    /// Show the tokens each agent spent, in the top-right corner of this
-    /// Rex window (again to hide it); outside Rex, right here.
+    /// Your usage dashboard: rankings of agents, models, threads and days,
+    /// peak hours and what drives the spend, in a large Rex pane (again to
+    /// hide it); outside Rex, in your browser.
     Usage {
-        /// Reconcile native logs and print 24-hour estimates instead of opening the pane.
-        #[arg(long)]
+        /// Reconcile native logs and print 24-hour estimates instead of opening the dashboard.
+        #[arg(long, conflicts_with = "pane")]
         refresh: bool,
-        /// The usage dashboard instead: rankings, peak hours and insights, in a
-        /// large Rex pane (again to hide it); outside Rex, in your browser.
-        #[arg(long, conflicts_with = "refresh")]
+        /// The small tokens pane in the top-right corner instead: each agent's
+        /// spend, context fill and plan limits (again to hide it).
+        #[arg(long)]
+        pane: bool,
+        /// What `axel usage` does now; kept so older scripts still work.
+        #[arg(long, hide = true, conflicts_with_all = ["refresh", "pane"])]
         web: bool,
     },
     /// Check Rex, keystore and database health.
@@ -337,7 +341,7 @@ pub enum WebCommand {
         #[arg(long, default_value = "messages", value_name = "messages|composer|activity|controls", value_parser = crate::cmd::display::parse_pane)]
         view: crate::cmd::display::Pane,
     },
-    /// This pane shows the usage dashboard (what `axel usage --web` opens in Rex).
+    /// This pane shows the usage dashboard (what `axel usage` opens in Rex).
     Usage {
         /// Serve it and open it in your browser instead, until interrupted.
         #[arg(long)]

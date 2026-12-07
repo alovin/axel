@@ -293,8 +293,8 @@ the thread on `127.0.0.1` from that process and runs `Ladybird
 pane. Ladybird draws the page as Kitty graphics, and `R` comes from the pane's
 pixels per cell.
 
-The usage dashboard is the same machinery on a page of its own: `axel usage
---web` opens it in a large floating Rex pane (`axel web usage`, which Rex's
+The usage dashboard is the same machinery on a page of its own: `axel usage`
+opens it in a large floating Rex pane (`axel web usage`, which Rex's
 iPhone app shows too), or outside Rex in the browser (`--browser`). It reads
 every session's usage by the hour (`Store::usage_hours`) and shows, for today,
 7 days, 30 days or all time, in tokens or estimated cost: the total against

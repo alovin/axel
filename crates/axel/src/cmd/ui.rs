@@ -136,7 +136,7 @@ fn prompt_ratio(rex: &axel_rex::Rex, prompt: &str, threads: &str, want: u16) -> 
     ((f64::from(want) + 0.5) / total).clamp(PROMPT_RATIO, PROMPT_RATIO_EXPANDED)
 }
 
-/// `axel usage`: the tokens pane in the top-right corner of this Rex window,
+/// `axel usage --pane`: the tokens pane in the top-right corner of this Rex window,
 /// or, when it's open, closed. Outside Rex, the same screen right here.
 pub fn toggle_usage() -> Result<()> {
     let Some(env) = axel_rex::detect() else {
@@ -163,7 +163,7 @@ pub fn toggle_usage() -> Result<()> {
     Ok(())
 }
 
-/// `axel usage --web`: the usage dashboard in a large floating pane over
+/// `axel usage`: the usage dashboard in a large floating pane over
 /// this Rex window (Ladybird draws it there, and on Rex's iPhone app), or,
 /// when it's open, closed.  Outside Rex, in the browser.
 pub fn toggle_usage_web() -> Result<()> {
@@ -274,7 +274,7 @@ pub fn run_inline(screen: Option<ScreenArg>, thread: Option<String>) -> Result<(
     if matches!(initial, Screen::Usage(_)) {
         super::usage::start_reconciliation();
         // A thread's tokens pane comes back with the rest of its window; the
-        // floating corner pane (`axel usage`, no thread) is summoned, not kept.
+        // floating corner pane (`axel usage --pane`, no thread) is summoned, not kept.
         if let Some(t) = &thread {
             super::resume::come_back_as(&["ui", "--screen", "usage", "--thread", t], std::env::current_dir().ok().as_deref());
         }
