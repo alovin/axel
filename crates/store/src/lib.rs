@@ -233,9 +233,18 @@ impl Store {
             conn.pragma_update(None, "synchronous", "NORMAL")?;
         }
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // One upgrader at a time: the others wait, then find the file
+        // current and neither copy nor migrate it (`guard`).  A database
+        // already current, or new, needs no lock.
+        let version = schema::current_version(&conn)?;
+        let _upgrading = match disk {
+            Some(path) if version > 0 && version < schema::SCHEMA_VERSION => Some(guard::upgrade_lock(path)?),
+            _ => None,
+        };
         if let Some(path) = disk {
             // A failed copy stops the upgrade: better an error today than a
-            // migration that can't be undone.
+            // migration that can't be undone.  It reads the version again,
+            // now that no one else is upgrading.
             guard::backup_before_upgrade(&conn, path)?;
         }
         schema::migrate(&mut conn)?;
