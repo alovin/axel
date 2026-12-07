@@ -1572,6 +1572,13 @@ pub(super) fn send_to_session(ctx: &Ctx, session_id: &str, cmd: SendCommand) -> 
     let remote = super::host::host_of(ctx, &session)?.is_some();
     let sock = session.socket_path.clone();
     if !remote && sock.is_none() {
+        // A host that never came up would hold every message for good: end
+        // its session, so the next message starts a fresh one.
+        let local = ctx.store.local_environment()?.id;
+        if super::reconcile::never_started(&session, &local, chrono::Utc::now().timestamp()) {
+            ctx.store.end_session(&ctx.owner()?, &session.id, Some(super::reconcile::NEVER_STARTED))?;
+            return Ok(SendReply::Error { message: t!("this agent's session never started, so it was ended; send again to start a new one").into() });
+        }
         return Ok(SendReply::Error { message: t!("the session host is not ready yet").into() });
     }
     let cmd = match cmd {

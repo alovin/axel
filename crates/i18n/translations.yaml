@@ -2286,3 +2286,6 @@
   zh-Hans: "用量仪表板只读"
 "usage dashboard: {url} (Ctrl-C to stop)":
   zh-Hans: "用量仪表板：{url}（按 Ctrl-C 停止）"
+
+"this agent's session never started, so it was ended; send again to start a new one":
+  zh-Hans: "这个智能体的会话从未启动，已将其结束；再次发送即可启动新的会话"
