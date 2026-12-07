@@ -18,10 +18,11 @@ use crate::cli::ScreenArg;
 /// The launcher is a short strip; the dashboard and inbox need room.
 /// The prompt with the recent threads under it, in the upper part of the
 /// window, not flush with the top.
-const PROMPT_BOUNDS: [f64; 4] = [0.20, 0.06, 0.60, 0.72];
-/// The header's share of the launcher: the axolotl and its question, about
-/// eight rows of a launcher on a laptop screen.
-const HEADER_RATIO: f64 = 0.2;
+const PROMPT_BOUNDS: [f64; 4] = [0.20, 0.07, 0.60, 0.69];
+/// The header's share of the launcher: the axolotl and its question in about
+/// four rows of a launcher on a laptop screen, so the prompt and threads under
+/// it keep the room they had before it.
+const HEADER_RATIO: f64 = 0.104;
 /// The header pane's label: one `axel_layers` knows, so `axel` again closes
 /// the launcher with its header on top.
 const HEADER_LABEL: &str = "axel";

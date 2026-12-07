@@ -8,6 +8,6 @@
 }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body { font: 700 var(--font-size)/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; }
-.header { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; }
-.mark { width: 3.6em; height: 3.6em; border-radius: 0.9em; }
-h1 { margin: 0; font-size: 1.45em; letter-spacing: -0.015em; text-align: center; }
+.header { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; }
+.mark { width: 2.1em; height: 2.1em; border-radius: 0.55em; }
+h1 { margin: 0; font-size: 1.1em; letter-spacing: -0.01em; text-align: center; }
