@@ -37,6 +37,7 @@ mod directory;
 mod undo;
 mod usage;
 mod web;
+mod window_owner;
 mod update;
 mod mcp;
 
