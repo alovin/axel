@@ -19,10 +19,12 @@ use crate::cli::ScreenArg;
 /// The prompt with the recent threads under it, in the upper part of the
 /// window, not flush with the top.
 const PROMPT_BOUNDS: [f64; 4] = [0.20, 0.07, 0.60, 0.69];
-/// The header's share of the launcher: the axolotl and its question in about
-/// four rows of a launcher on a laptop screen, so the prompt and threads under
-/// it keep the room they had before it.
+/// The header's share of the launcher as it opens, before its rows are known.
 const HEADER_RATIO: f64 = 0.104;
+/// The rows the header is fitted to once they are: the axolotl (3.6em) and
+/// its question (1.45em) with the gap between come to about five rows of the
+/// pane's text, plus one of air above and below.
+const HEADER_ROWS: u16 = 7;
 /// The header pane's label: one `axel_layers` knows, so `axel` again closes
 /// the launcher with its header on top.
 const HEADER_LABEL: &str = "axel";
@@ -127,10 +129,31 @@ pub fn open_launcher() -> Result<()> {
         .context(t!("opening the prompt pane in Rex"))?;
     // 3. `threads`: recent threads, split in under the prompt, unfocused.
     let threads_cmd = vec![exe, "ui".into(), "--screen".into(), "threads".into()];
-    if let Err(e) = rex.split_below(&prompt, THREADS_LABEL, &threads_cmd, PROMPT_RATIO, cwd.as_deref(), &env, false) {
-        eprintln!("axel: {}", t!("could not open the threads pane: {error}", error = e));
+    let threads = rex.split_below(&prompt, THREADS_LABEL, &threads_cmd, PROMPT_RATIO, cwd.as_deref(), &env, false);
+    match threads {
+        Ok(threads) => fit_header(&rex, header, &prompt, &threads),
+        Err(e) => eprintln!("axel: {}", t!("could not open the threads pane: {error}", error = e)),
     }
     Ok(())
+}
+
+/// Size the header to [`HEADER_ROWS`] whatever the window's height: a share
+/// of the launcher gives a tall window a header of mostly empty rows.  Best
+/// effort: a size Rex won't report or a resize it refuses leaves the share.
+fn fit_header(rex: &axel_rex::Rex, header: &str, prompt: &str, threads: &str) {
+    let sizes = [header, prompt, threads].map(|block| rex.terminal_size(block).ok().map(|s| f64::from(s.rows)));
+    let [Some(header_rows), Some(prompt_rows), Some(thread_rows)] = sizes else { return };
+    let total = header_rows + prompt_rows + thread_rows;
+    if total <= f64::from(HEADER_ROWS) * 2.0 {
+        return;
+    }
+    // Half a row past the goal, so Rex's rounding lands on it.
+    let ratio = ((f64::from(HEADER_ROWS) + 0.5) / total).clamp(0.02, HEADER_RATIO * 2.0);
+    // A pane Rex won't resize keeps its share; the launcher works either way.
+    let _ = rex.api_call(
+        "session.resize_pane",
+        serde_json::json!({ "direction": "vertical", "before_block_id": header, "after_block_id": prompt, "ratio": ratio }),
+    );
 }
 
 /// The split ratio that gives the prompt pane `want` rows, from both panes'
