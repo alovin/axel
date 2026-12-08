@@ -197,7 +197,10 @@ fn prompt(
         update(json!({ "sessionUpdate": "tool_call", "toolCallId": "toolu_bg", "title": "Search the logs", "kind": "search", "status": "in_progress" }));
         std::thread::sleep(std::time::Duration::from_millis(900));
         update(json!({ "sessionUpdate": "tool_call_update", "toolCallId": "toolu_bg", "status": "completed" }));
-        update(json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "The logs show two stuck channels." } }));
+        // Streamed a few words at a time, as agents do.
+        for words in ["The logs ", "show two ", "stuck channels.\nDetails follow."] {
+            update(json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": words } }));
+        }
         return;
     }
     // A provider refusing the turn, as Codex relays a workspace's spend cap.

@@ -810,9 +810,14 @@ struct Background {
     last_at: Instant,
     /// Its tool calls not yet completed or failed.
     running: HashSet<String>,
-    /// The first line of what it said, for the "finished" it ends with.
-    head: String,
+    /// What it said, as it streamed in (the first [`BACKGROUND_TEXT_MAX`]
+    /// bytes), for the "finished" it ends with.
+    said: String,
 }
+
+/// The most of what background work says that is kept: its first line is
+/// all that is shown.
+const BACKGROUND_TEXT_MAX: usize = 2048;
 
 struct Host<W: Write> {
     cfg: HostConfig,
@@ -2017,7 +2022,7 @@ impl<W: Write> Host<W> {
             _ => return,
         };
         if self.background.is_none() {
-            self.background = Some(Background { last_at: Instant::now(), running: HashSet::new(), head: String::new() });
+            self.background = Some(Background { last_at: Instant::now(), running: HashSet::new(), said: String::new() });
             self.announce_background();
         }
         let background = self.background.as_mut().expect("set above");
@@ -2031,10 +2036,13 @@ impl<W: Write> Host<W> {
             }
             _ => {}
         }
-        if let Some(text) = text
-            && background.head.is_empty()
-        {
-            background.head = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("").chars().take(120).collect();
+        if let Some(text) = text {
+            // Streamed a few words at a time: kept whole, up to the limit.
+            let room = BACKGROUND_TEXT_MAX.saturating_sub(background.said.len());
+            background.said.extend(text.chars().scan(0, |used, c| {
+                *used += c.len_utf8();
+                (*used <= room).then_some(c)
+            }));
         }
     }
 
@@ -2069,8 +2077,9 @@ impl<W: Write> Host<W> {
         if let Err(e) = self.set_state(SessionState::Idle) {
             self.store_failed(&e);
         }
-        self.announce_turn_end(TurnOutcome::Finished, "end_turn", &background.head);
-        self.program_status(axel_rex::osc::State::Done, None, &background.head);
+        let head: String = background.said.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("").chars().take(120).collect();
+        self.announce_turn_end(TurnOutcome::Finished, "end_turn", &head);
+        self.program_status(axel_rex::osc::State::Done, None, &head);
         self.dim(&t!("· background work after turn {turn} finished", turn = self.turn));
     }
 
