@@ -22,7 +22,8 @@
   <a href="#install">Install</a> ·
   <a href="https://axel.md/docs/quick-start">Quick start</a> ·
   <a href="https://axel.md/docs">Docs</a> ·
-  <a href="https://axel.md">axel.md</a>
+  <a href="https://axel.md">axel.md</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ---
